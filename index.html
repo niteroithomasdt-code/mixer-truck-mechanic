@@ -33,6 +33,7 @@ button:disabled { opacity: 0.45; }
 .cavity.done { border-color: #69f0ae; background: rgba(27,94,32,0.55); }
 @keyframes pulse { 0%,100% { box-shadow: 0 0 0 3px rgba(255,82,82,0.4); } 50% { box-shadow: 0 0 0 8px rgba(255,82,82,0.15), 0 0 26px rgba(255,82,82,0.9); } }
 #piece { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff, #ffd23f 65%, #c49000); border: 2px solid #7a4d00; color: #263238; font-weight: bold; display: flex; align-items: center; justify-content: center; transform: translate(-50%,-50%); cursor: grab; touch-action: none; z-index: 5; box-shadow: 0 3px 8px rgba(0,0,0,0.5); }
+#piece.chunk { background: radial-gradient(circle at 35% 30%, #cfd8dc, #78909c 60%, #455a64); border: 2px solid #263238; border-radius: 38% 55% 45% 60%; color: #eceff1; }
 #piece.dragging { cursor: grabbing; box-shadow: 0 8px 18px rgba(0,0,0,0.55); }
 #hornFlash { position: absolute; right: 2%; top: 30%; font-size: 30px; opacity: 0; pointer-events: none; z-index: 6; }
 #hornFlash.on { opacity: 1; }
@@ -49,7 +50,7 @@ label.toggle input { width: 22px; height: 22px; }
 
 <div class="scorebar">
   <div>Loads earned<b id="scoreLbl">0</b></div>
-  <div>Fixed<b id="fixedLbl">0 / 10</b></div>
+  <div>Fixed<b id="fixedLbl">0 / 11</b></div>
   <div>Strikes<b class="strikes" id="strikeLbl">---</b></div>
   <div>Time<b id="timeLbl">0:00</b></div>
   <div>Best<b id="bestLbl">0</b></div>
@@ -57,7 +58,7 @@ label.toggle input { width: 22px; height: 22px; }
 
 <div id="cardBox" class="repair-card">
   <div class="job" id="jobLbl">Draw a repair card to start your shift</div>
-  <div class="pay" id="payLbl">10 jobs on the board. 3 strikes and your shift is over.</div>
+  <div class="pay" id="payLbl">11 jobs on the board. 3 strikes and your shift is over.</div>
 </div>
 
 <div id="stage">
@@ -113,8 +114,8 @@ label.toggle input { width: 22px; height: 22px; }
   <div class="small"><b>How to play:</b> Draw a repair card. The bad part lights up red on the truck.
   Press and drag it with your finger or mouse — pull it straight UP out through the opening at the top of its hole,
   then carry it down to the parts tray and let go. Touch the metal edge of the hole on the way out and the horn
-  blasts: that is a strike, and the part drops back in. Three strikes ends your shift. Fix all 10 jobs to become
-  Master Mechanic. Fast fixes earn bonus loads. Bigger jobs pay more but their holes are tighter.</div>
+  blasts: that is a strike, and the part drops back in. Three strikes ends your shift. Fix all 11 jobs to become
+  Master Mechanic. Fast fixes earn bonus loads. Bigger jobs pay more but their holes are tighter. The hardest job is chipping the drum: pull 3 hardened concrete chunks out one at a time, each through the tightest hole on the truck, for 150 loads.</div>
 </div>
 </div>
 <script>
@@ -132,7 +133,8 @@ var MECH_PIECES = [
   { id: 'rung',   name: 'Bent ladder rung',    spot: 'ladder',    pay: 50,  x: 21.8, y: 57, r: 6.0, icon: 'L' },
   { id: 'flap',   name: 'Torn mud flap bolt',  spot: 'mud flap',  pay: 60,  x: 31.4, y: 79, r: 5.8, icon: 'M' },
   { id: 'soot',   name: 'Soot ball in exhaust', spot: 'exhaust',  pay: 100, x: 67.4, y: 26, r: 5.0, icon: 'S' },
-  { id: 'coffee', name: 'Coffee cup in the cab', spot: 'cab',     pay: 80,  x: 79, y: 43, r: 5.6, icon: 'J' }
+  { id: 'coffee', name: 'Coffee cup in the cab', spot: 'cab',     pay: 80,  x: 79, y: 43, r: 5.6, icon: 'J' },
+  { id: 'chipping', name: 'Chipping the drum', spot: 'drum',    pay: 150, x: 29.5, y: 47, r: 4.8, icon: '3', chunks: 3 }
 ];
 var MECH_PIECE_R = 2.6;
 function mechDist(x1, y1, x2, y2) {
@@ -162,6 +164,14 @@ function mechTimeBonus(secondsOnJob) {
 }
 function mechScoreFor(piece, secondsOnJob) {
   return piece.pay + mechTimeBonus(secondsOnJob);
+}
+function mechChunksFor(piece) {
+  return piece && piece.chunks ? piece.chunks : 1;
+}
+// Pull one chunk out of a multi-chunk job. Returns chunks still in the drum;
+// 0 means the job is complete and can be scored with mechApplyFix.
+function mechApplyChunk(chunksLeft) {
+  return chunksLeft > 0 ? chunksLeft - 1 : 0;
 }
 function mechApplyStrike(state) {
   state.strikes += 1;
@@ -193,6 +203,7 @@ var dragging = false;
 var extracted = false;
 var piecePos = { x: 0, y: 0 };
 var jobStart = 0;
+var chunksLeft = 0;
 var shiftStart = 0;
 var timerId = null;
 var muted = false;
@@ -228,7 +239,7 @@ function placePiece() {
 }
 function renderHud() {
   el('scoreLbl').textContent = state.score;
-  el('fixedLbl').textContent = state.fixed + ' / 10';
+  el('fixedLbl').textContent = state.fixed + ' / 11';
   var strikes = '';
   for (var i = 0; i < 3; i++) strikes += i < state.strikes ? 'X' : '-';
   el('strikeLbl').textContent = strikes;
@@ -239,12 +250,13 @@ function newShift() {
   state = { score: 0, fixed: 0, strikes: 0, shiftOver: false, master: false, doneIds: {} };
   deck = mechShuffle(MECH_PIECES);
   current = null;
+  chunksLeft = 0;
   dragging = false;
   extracted = false;
   shiftStart = Date.now();
   el('piece').classList.add('hidden');
   el('jobLbl').textContent = 'Draw a repair card to start your shift';
-  el('payLbl').textContent = '10 jobs on the board. 3 strikes and your shift is over.';
+  el('payLbl').textContent = '11 jobs on the board. 3 strikes and your shift is over.';
   el('drawBtn').disabled = false;
   el('drawBtn').textContent = 'Draw repair card';
   msg('');
@@ -259,19 +271,23 @@ function newShift() {
 function drawCard() {
   if (!deck.length || state.shiftOver || state.master) return;
   current = deck.pop();
+  chunksLeft = mechChunksFor(current);
   extracted = false;
   dragging = false;
   jobStart = Date.now();
   piecePos = { x: current.x, y: current.y };
   el('jobLbl').textContent = current.name;
-  el('payLbl').textContent = 'Pays ' + current.pay + ' loads. It is in the ' + current.spot + '. Pull it up and out, steady now.';
+  el('payLbl').textContent = current.chunks
+    ? 'Pays ' + current.pay + ' loads. Hardened concrete in the drum — chip out all ' + current.chunks + ' chunks, one at a time, tightest hole on the truck.'
+    : 'Pays ' + current.pay + ' loads. It is in the ' + current.spot + '. Pull it up and out, steady now.';
   el('drawBtn').disabled = true;
   var piece = el('piece');
-  piece.textContent = current.icon;
+  piece.textContent = current.chunks ? String(chunksLeft) : current.icon;
+  piece.classList.toggle('chunk', !!current.chunks);
   piece.classList.remove('hidden');
   placePiece();
   renderCavities();
-  msg('Drag the part up through the opening, then down to the tray.');
+  msg(current.chunks ? 'Drag chunk 1 of ' + current.chunks + ' up through the opening, then down to the tray.' : 'Drag the part up through the opening, then down to the tray.');
 }
 function saveBest() {
   if (state.score > best) {
@@ -288,11 +304,11 @@ function endShift(won) {
   var secs = (Date.now() - shiftStart) / 1000;
   if (won) {
     el('jobLbl').textContent = 'MASTER MECHANIC';
-    el('payLbl').textContent = 'All 10 jobs fixed in ' + fmtTime(secs) + '. You earned ' + state.score + ' loads.';
+    el('payLbl').textContent = 'All 11 jobs fixed in ' + fmtTime(secs) + '. You earned ' + state.score + ' loads.';
     msg('Truck 314 rolls again because of you.');
   } else {
     el('jobLbl').textContent = 'Shift over';
-    el('payLbl').textContent = 'Three strikes. You fixed ' + state.fixed + ' of 10 and earned ' + state.score + ' loads in ' + fmtTime(secs) + '.';
+    el('payLbl').textContent = 'Three strikes. You fixed ' + state.fixed + ' of 11 and earned ' + state.score + ' loads in ' + fmtTime(secs) + '.';
     msg('Clock out, shake your hands out, run it back.');
   }
   el('drawBtn').textContent = 'Draw repair card';
@@ -331,9 +347,25 @@ function strike() {
   extracted = false;
   piecePos = { x: current.x, y: current.y };
   placePiece();
-  msg('HORN. You touched the edge. Strike ' + state.strikes + ' of 3 — same job, try again steadier.');
+  msg('HORN. You touched the edge. Strike ' + state.strikes + ' of 3 — ' + (current.chunks ? 'the chunk drops back in the drum, ' + chunksLeft + ' still to chip out.' : 'same job, try again steadier.'));
 }
 function fixDone() {
+  if (current.chunks) {
+    chunksLeft = mechApplyChunk(chunksLeft);
+    el('tray').classList.remove('hot');
+    if (chunksLeft > 0) {
+      var doneCount = current.chunks - chunksLeft;
+      extracted = false;
+      dragging = false;
+      piecePos = { x: current.x, y: current.y };
+      var pieceEl = el('piece');
+      pieceEl.textContent = String(chunksLeft);
+      placePiece();
+      el('payLbl').textContent = 'Chipping the drum: ' + doneCount + ' of ' + current.chunks + ' chunks out. ' + chunksLeft + ' to go for ' + current.pay + ' loads.';
+      msg('Chunk out and in the tray. Back in the drum — ' + chunksLeft + ' more, steady now.');
+      return;
+    }
+  }
   var secs = (Date.now() - jobStart) / 1000;
   var earned = mechScoreFor(current, secs);
   mechApplyFix(state, current, secs);
@@ -342,6 +374,7 @@ function fixDone() {
   current = null;
   dragging = false;
   el('piece').classList.add('hidden');
+  el('piece').classList.remove('chunk');
   el('tray').classList.remove('hot');
   renderHud();
   renderCavities();

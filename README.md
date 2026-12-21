@@ -1,10 +1,11 @@
 # Mixer Truck Mechanic
 
-A standalone steady-hand game. Truck 314 is down with 10 bad parts — a cracked
-drum bolt, keys in the hopper, a soot ball in the exhaust, and more. Draw a
+A standalone steady-hand game. Truck 314 is down with 11 repair jobs — a cracked
+drum bolt, keys in the hopper, a soot ball in the exhaust, hardened concrete
+to chip out of the drum, and more. Draw a
 repair card, then drag the part up and out of its hole with your finger or
 mouse without touching the metal edge. Touch the edge and the horn blasts:
-that's a strike. Three strikes ends your shift. Fix all 10 to become Master
+that's a strike. Three strikes ends your shift. Fix all 11 to become Master
 Mechanic.
 
 Original game, art, and pieces (drawn in SVG/CSS in the page). No accounts,
@@ -13,8 +14,11 @@ saved in the player's own browser (localStorage).
 
 ## How it plays
 
-- 10 repair jobs, drawn in random order as repair cards, each paying loads
-  (40–100) plus a speed bonus for fast, clean pulls.
+- 11 repair jobs, drawn in random order as repair cards, each paying loads
+  (40–150) plus a speed bonus for fast, clean pulls. The hardest, chipping
+  the drum (150 loads), means pulling 3 hardened concrete chunks out one at
+  a time through the tightest hole on the truck; a strike on any chunk drops
+  it back in, and the job only pays when all 3 are in the tray.
 - Each part sits in a round cavity on the side-view mixer truck (drum, chute,
   hopper, tire, engine, fuel tank, ladder, mud flap, exhaust, cab). The only
   safe way out is straight up through the opening at the top of the hole.
