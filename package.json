@@ -1,0 +1,1 @@
+{"description":"Mixer Truck Mechanic — a steady-hand game. Pull the bad parts out of truck 314 without touching the edges.","engines":{"node":">=18"},"license":"UNLICENSED","main":"server.js","name":"mixer-truck-mechanic","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
